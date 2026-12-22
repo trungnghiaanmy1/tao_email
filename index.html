@@ -1,0 +1,79 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thực hành tạo email</title>
+<meta name="claude:search" content="Trang mô phỏng để học sinh tập tạo tài khoản email, kèm điện thoại ảo nhận mã xác minh. Mọi dữ liệu chỉ là giả lập, không gửi đi đâu.">
+<style>
+:root{color-scheme:light;--ink:#1f1f1f;--mut:#444746;--acc:#0b57d0;--line:#747775;--err:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:#f0f4f9;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:14px}
+nav{display:flex;gap:8px;justify-content:center;margin-bottom:14px}
+.card{background:#fff;border-radius:28px;padding:32px}
+#phone{max-width:460px;margin:auto}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:24px;min-height:340px}
+h1{font-size:2rem;font-weight:400;margin:12px 0 8px;line-height:1.2}p{margin:8px 0;color:var(--mut)}
+.logo{font-size:1.4rem;font-weight:700;color:#00796b}
+label{display:block;margin-top:14px}
+.fl{position:relative}.fl span{position:absolute;left:12px;top:15px;color:var(--mut);pointer-events:none;background:#fff;padding:0 4px}
+.fl input:focus+span,.fl input:not(:placeholder-shown)+span{top:-11px;font-size:.8rem;color:var(--acc)}
+input,select{width:100%;padding:15px;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:6px}
+select{margin-top:14px}input[type=checkbox]{width:auto;margin-right:8px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button{font:inherit;font-weight:600;padding:10px 22px;border-radius:24px;border:1px solid #c4c7c5;background:#fff;color:var(--acc);cursor:pointer}
+button.p,nav button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.row{display:flex;justify-content:space-between;gap:8px;margin-top:28px}.row .p{margin-left:auto}
+.bar{display:flex;justify-content:flex-end;align-items:center;gap:14px;flex-wrap:wrap}.bar .logo{margin-right:auto}
+.home{text-align:center;padding:40px 0 90px}.home .logo{font-size:3.5rem;display:block;margin-bottom:20px}
+.home input{max-width:520px;border-radius:30px}
+.hero{padding:50px 0}.hero h1{font-size:2.6rem;font-weight:700;max-width:14em}
+#menu{text-align:right}#menu button{margin-top:6px}
+#err{color:var(--err);min-height:1.5em;font-weight:600}
+.sms{border:1px solid #c4c7c5;border-radius:14px 14px 14px 3px;padding:12px;margin-top:10px}
+.big{font-size:1.5rem;font-weight:700}
+.note{font-size:.9rem;text-align:center;background:#fff4ce;border-radius:8px;padding:6px;margin-bottom:12px}
+</style></head><body><main><p class="note">Trang mô phỏng để học tập. Không phải dịch vụ thật, đừng nhập mật khẩu thật của em.</p>
+<nav role="tablist"><button id="t0" role="tab">Tạo email</button><button id="t1" role="tab">Điện thoại ảo</button></nav>
+<section id="mail"></section><section class="card" id="phone" hidden></section>
+
+</main><script>
+const $=i=>document.getElementById(i),mail=$('mail'),phone=$('phone'),D='@hocmail.example';
+let step=-2,d={},sim='',sms=[],code='',unread=0;
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+function tab(n){mail.hidden=n!==0;phone.hidden=n!==1;[0,1].forEach(i=>$('t'+i).setAttribute('aria-selected',i===n));if(n){unread=0;badge()}}
+function badge(){$('t1').textContent='Điện thoại ảo'+(unread?' ('+unread+' tin mới)':'')}
+$('t0').onclick=()=>tab(0);$('t1').onclick=()=>tab(1);
+const inp=(k,l,type='text',x='')=>`<label class="fl"><input id="${k}" type="${type}" value="${esc(d[k])}" placeholder=" " autocomplete="off" ${x}><span>${l}</span></label>`;
+const sel=(k,l,o)=>`<select id="${k}" aria-label="${l}"><option value="">${l}</option>${o.map(v=>`<option ${d[k]==v?'selected':''}>${v}</option>`).join('')}</select>`;
+const logo='<span class="logo">✉ HọcMail</span>';
+function go(n){step=n;render()}
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const steps=[
+['Tạo tài khoản HọcMail','Nhập tên của em',()=>inp('ho','Họ')+inp('ten','Tên'),()=>d.ten.trim()?'':'Em hãy nhập tên.'],
+['Thông tin cơ bản','Ngày sinh và giới tính',()=>'<div class="three">'+sel('ng','Ngày',range(1,31))+sel('th','Tháng',range(1,12))+sel('nam','Năm',range(1990,2020).reverse())+'</div>'+sel('gt','Giới tính',['Nam','Nữ','Không muốn nói']),()=>{if(!(d.ng&&d.th&&d.nam&&d.gt))return'Em hãy chọn đủ 4 ô.';return new Date(d.nam,d.th-1,d.ng).getDate()==d.ng?'':'Ngày sinh này không có thật.'}],
+['Cách em đăng nhập',`Đuôi địa chỉ là ${D}`,()=>inp('user','Tên người dùng')+`<p>${D} · dùng chữ cái, số và dấu chấm</p>`,()=>{d.user=d.user.trim().toLowerCase();if(!/^[a-z0-9.]{6,30}$/.test(d.user))return'Cần 6 đến 30 ký tự: a-z, số hoặc dấu chấm.';if(['nguyenvanan','hocsinh','admin123'].includes(d.user))return'Tên này đã có người dùng. Em thử thêm số nhé.';return''}],
+['Tạo một mật khẩu mạnh','Ít nhất 8 ký tự, có cả chữ và số',()=>inp('pw','Mật khẩu','password')+inp('pw2','Xác nhận','password')+'<label><input type="checkbox" style="width:auto" onchange="pw.type=pw2.type=this.checked?\'text\':\'password\'"> Hiện mật khẩu</label>',()=>d.pw.length<8||!/\d/.test(d.pw)||!/[a-zA-Z]/.test(d.pw)?'Mật khẩu chưa đủ mạnh.':d.pw!==d.pw2?'Hai mật khẩu chưa giống nhau.':''],
+['Xác minh số điện thoại','Lấy số ở tab “Điện thoại ảo” rồi nhập vào đây',()=>inp('tel','Số điện thoại','tel'),()=>{if(!sim)return'Em hãy tạo số ở tab “Điện thoại ảo” trước.';if(d.tel.replace(/\s/g,'')!==sim)return'Số này không khớp với số trên điện thoại ảo.';send();return''}],
+['Nhập mã xác minh','Mở tab “Điện thoại ảo” để đọc tin nhắn',()=>inp('otp','Mã 6 số','text','inputmode="numeric" maxlength="6"')+'<p><button onclick="send()">Gửi lại mã</button></p>',()=>d.otp===code?'':'Mã chưa đúng. Em xem tin nhắn mới nhất.'],
+['Email khôi phục','Không bắt buộc, có thể bỏ trống',()=>inp('kp','Email khôi phục','email'),()=>d.kp&&!/^\S+@\S+\.\S+$/.test(d.kp)?'Email chưa đúng dạng.':''],
+['Kiểm tra thông tin','Em xem lại trước khi tiếp tục',()=>`<p class="big">${esc(d.user)+D}</p><p>Họ tên: ${esc(d.ho+' '+d.ten)}<br>Ngày sinh: ${d.ng}/${d.th}/${d.nam}<br>Số điện thoại: ${sim}</p>`,()=>''],
+['Quyền riêng tư và điều khoản','Quy tắc khi dùng email',()=>'<p>Giữ kín mật khẩu. Không mở liên kết lạ. Viết thư lịch sự. Đăng xuất khi dùng máy chung.</p><label><input type="checkbox" id="ok" style="width:auto"> Em đồng ý thực hiện</label>',()=>$('ok').checked?'':'Em cần đánh dấu đồng ý.']];
+function render(){
+ if(step===-2){mail.innerHTML=`<div class="card"><div class="bar"><button id="m">Mail</button><button>Đăng nhập</button></div><div class="home">${logo}<input aria-label="Tìm kiếm" placeholder="Tìm kiếm"><p>Em bấm chữ “Mail” ở góc trên bên phải.</p></div></div>`;$('m').onclick=()=>go(-1);return}
+ if(step===-1){mail.innerHTML=`<div class="card"><div class="bar">${logo}<button>Đăng nhập</button><button class="p" id="c">Tạo tài khoản ▾</button></div><div id="menu" hidden><button id="me">Dùng cho mục đích cá nhân</button><br><button>Dùng cho công việc hoặc doanh nghiệp</button></div><div class="hero"><h1>Dịch vụ email cho mọi học sinh</h1><p>Gửi và nhận thư an toàn, dễ sử dụng.</p></div></div>`;$('c').onclick=()=>$('menu').hidden=!$('menu').hidden;$('me').onclick=()=>go(0);return}
+ if(step===steps.length){mail.innerHTML=`<div class="card">${logo}<h1>Hộp thư của ${esc(d.ten)}</h1><p>Em đã tạo thành công <b>${esc(d.user)+D}</b></p><div class="sms"><b>Đội hỗ trợ</b><br>Chào mừng em! Hãy ghi nhớ địa chỉ và mật khẩu, không chia sẻ cho người lạ.</div><div class="row"><button class="p" id="again">Làm lại từ đầu</button></div></div>`;$('again').onclick=()=>{step=-2;d={};sim='';sms=[];code='';render();drawPhone();badge()};return}
+ const[h,s,body]=steps[step];
+ mail.innerHTML=`<div class="card two"><div>${logo}<h1>${h}</h1><p>${s}</p><p>Bước ${step+1}/${steps.length}</p></div><form id="f" novalidate>${body()}<p id="err" role="alert"></p><div class="row">${step?'<button type="button" id="back">Quay lại</button>':''}<button class="p">${step===steps.length-1?'Tạo tài khoản':'Tiếp theo'}</button></div></form></div>`;
+ mail.querySelectorAll('button[onclick]').forEach(b=>b.type='button');
+ if($('back'))$('back').onclick=()=>{save();step--;if(step===5)step=4;render()};
+ $('f').onsubmit=e=>{e.preventDefault();save();const m=steps[step][3]();if(m){$('err').textContent=m;return}step++;render()};
+}
+function save(){mail.querySelectorAll('input[id],select').forEach(e=>{if(e.type!=='checkbox')d[e.id]=e.value})}
+function send(){code=String(100000+Math.floor(Math.random()*900000));sms.unshift(code);unread++;drawPhone();badge()}
+const nets={Viettel:'032 033 034 035 036 037 038 039 086 096 097 098',VinaPhone:'081 082 083 084 085 088 091 094',MobiFone:'070 076 077 078 079 089 090 093',Vietnamobile:'052 056 058 092',Gmobile:'059 099',iTel:'087',Wintel:'055'};
+function drawPhone(){
+ phone.innerHTML=`<h1>Điện thoại ảo</h1><p>Chọn đầu số, tự gõ 7 số sau hoặc bấm ngẫu nhiên.</p><label>Đầu số<select id="pre">${Object.entries(nets).map(([n,l])=>`<optgroup label="${n}">${l.split(' ').map(p=>`<option>${p}</option>`).join('')}</optgroup>`).join('')}</select></label><label>7 số sau<input id="tail" inputmode="numeric" maxlength="7" value="${sim.slice(3)}"></label><p id="perr" role="alert" style="color:var(--err)"></p><div class="row"><button id="rnd">Ngẫu nhiên</button><button class="p" id="mk">Dùng số này</button></div>${sim?`<p>Số của em:</p><p class="big">${sim}</p>`:''}${sms.map((c,i)=>`<div class="sms">${i?'Mã cũ (hết hạn)':'Tin nhắn mới'}: mã xác minh của em là <span class="big">${c}</span></div>`).join('')}`;
+ if(sim)$('pre').value=sim.slice(0,3);
+ $('rnd').onclick=()=>$('tail').value=String(Math.floor(Math.random()*1e7)).padStart(7,'0');
+ $('mk').onclick=()=>{const t=$('tail').value;if(!/^\d{7}$/.test(t)){$('perr').textContent='Cần đúng 7 chữ số.';return}sim=$('pre').value+t;sms=[];code='';drawPhone();badge()};
+}
+render();drawPhone();tab(0);
+</script></body></html>
