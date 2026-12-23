@@ -38,12 +38,14 @@ aside .on{background:#d3e3fd}aside .compose{background:#c2e7ff;padding:16px;bord
 .body{white-space:pre-wrap;overflow-wrap:anywhere}
 .write{position:fixed;right:12px;bottom:12px;width:min(500px,94vw);max-height:90%;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 4px 24px #0005;padding:14px}
 .write input,textarea{width:100%;margin-top:8px;padding:10px;font:inherit;border:1px solid #c4c7c5;border-radius:6px}
-</style></head><body><main><p class="note">Trang mô phỏng để học tập. Không phải dịch vụ thật, đừng nhập mật khẩu thật của em.</p>
+</style></head><body><main><p class="note">Trang mô phỏng để học tập. Không phải dịch vụ thật, đừng nhập mật khẩu thật của em. (Bản 3)</p>
 <nav role="tablist"><button id="t0" role="tab">Tạo email</button><button id="t1" role="tab">Điện thoại ảo</button></nav>
 <section id="mail"></section><section class="card" id="phone" hidden></section>
 
 </main><script>
+///// DÁN ĐỊA CHỈ /exec VÀO GIỮA HAI DẤU NHÁY Ở DÒNG DƯỚI /////
 const API='https://script.google.com/macros/s/AKfycbwJVRvnRYol49R73wVsC_EhWJ-zfhgh_SZ0RKdSHijqlYjJzpFF7zbv5ectxuSMez1i/exec';
+///// HẾT CHỖ CẦN SỬA /////
 let PLACEHOLDER_X;
 let me=null,list=[],box='in',cur=null,q='',timer;
 async function api(o){
@@ -52,8 +54,19 @@ async function api(o){
  catch(e){return{error:'Không kết nối được. Kiểm tra mạng.'}}
 }
 function login(note=''){
- mail.innerHTML=`<div class="card two"><div>${logo}<h1>Đăng nhập</h1><p>${note}</p></div><form id="lf"><label class="fl"><input id="lu" placeholder=" " required><span>Địa chỉ email</span></label><label class="fl"><input id="lp" type="password" placeholder=" " required><span>Mật khẩu</span></label><p id="err"></p><div class="row"><button type="button" onclick="go(-1)">Tạo tài khoản</button><button class="p">Đăng nhập</button></div></form></div>`;
+ mail.innerHTML=`<div class="card two"><div>${logo}<h1>Đăng nhập</h1><p>${note}</p></div><form id="lf"><label class="fl"><input id="lu" placeholder=" " required><span>Địa chỉ email</span></label><label class="fl"><input id="lp" type="password" placeholder=" " required><span>Mật khẩu</span></label><p id="err"></p><p><button type="button" onclick="forgot()">Quên mật khẩu?</button></p><div class="row"><button type="button" onclick="go(-1)">Tạo tài khoản</button><button class="p">Đăng nhập</button></div></form></div>`;
  $('lf').onsubmit=async e=>{e.preventDefault();const user=$('lu').value.trim().toLowerCase().split('@')[0];$('err').textContent='Đang đăng nhập…';const r=await api({act:'login',user,pw:$('lp').value});if(r.error){$('err').textContent=r.error;return}me={user,token:r.token,ten:r.ten};box='in';cur=null;shell();load();timer=setInterval(load,60000)};
+}
+function forgot(){
+ mail.innerHTML=`<div class="card two"><div>${logo}<h1>Quên mật khẩu</h1><p>Lấy mã qua số điện thoại hoặc email khôi phục đã đăng ký.</p></div><form id="ff"><label class="fl"><input id="fu" placeholder=" " required><span>Địa chỉ email</span></label><label class="fl"><input id="fm" placeholder=" " required><span>Mã lớp</span></label><select id="via"><option value="sms">Gửi mã vào điện thoại ảo</option><option value="mail">Gửi mã vào email khôi phục</option></select><label class="fl"><input id="fs" placeholder=" "><span>Số điện thoại đã đăng ký</span></label><p><button type="button" id="get">Lấy mã</button></p><label class="fl"><input id="fc" placeholder=" " maxlength="6"><span>Mã 6 số</span></label><label class="fl"><input id="fp" type="password" placeholder=" " minlength="8"><span>Mật khẩu mới</span></label><p id="err"></p><div class="row"><button type="button" id="bk">Quay lại</button><button class="p">Đổi mật khẩu</button></div></form></div>`;
+ const base=()=>({user:$('fu').value.trim().toLowerCase().split('@')[0],malop:$('fm').value.trim()});
+ $('bk').onclick=()=>login();
+ $('via').onchange=()=>$('fs').parentNode.hidden=$('via').value==='mail';
+ $('get').onclick=async()=>{$('get').disabled=true;$('err').textContent='Đang gửi…';const via=$('via').value,r=await api({...base(),act:'forgot',via,sdt:$('fs').value});$('get').disabled=false;
+  if(r.error){$('err').textContent=r.error;return}
+  if(r.code){code=r.code;sms.unshift(code);unread++;drawPhone();badge()}
+  $('err').textContent=via==='sms'?'Mở tab “Điện thoại ảo” để xem mã.':'Đã gửi. Em mở email khôi phục để xem mã.'};
+ $('ff').onsubmit=async e=>{e.preventDefault();const r=await api({...base(),act:'reset',code:$('fc').value.trim(),pw:$('fp').value});if(r.error){$('err').textContent=r.error;return}login('Đã đổi mật khẩu. Em đăng nhập lại.')};
 }
 const names={in:'Hộp thư đến',star:'Có gắn dấu sao',sent:'Đã gửi',draft:'Thư nháp',trash:'Thùng rác'};
 const dkey=()=>'nhap_'+me.user;
@@ -129,7 +142,7 @@ function render(){
  mail.querySelectorAll('button[onclick]').forEach(b=>b.type='button');
  if($('back'))$('back').onclick=()=>{save();step--;if(step===5)step=4;render()};
  $('f').onsubmit=async e=>{e.preventDefault();save();const btn=e.target.querySelector('.p');btn.disabled=true;let m=await steps[step][3]();
-  if(!m&&step===steps.length-1){const r=await api({act:'register',user:d.user,pw:d.pw,ten:(d.ho+' '+d.ten).trim(),malop:d.malop});m=r.error;if(!m){const a=d.user+D;d={};sim='';sms=[];code='';step=-2;render();drawPhone();badge();mail.insertAdjacentHTML('afterbegin',`<p class="note">Đã tạo ${esc(a)}. Em bấm “Đăng nhập”.</p>`);return}}
+  if(!m&&step===steps.length-1){const r=await api({act:'register',user:d.user,pw:d.pw,ten:(d.ho+' '+d.ten).trim(),malop:d.malop,sdt:sim,kp:d.kp});m=r.error;if(!m){const a=d.user+D;d={};sim='';sms=[];code='';step=-2;render();drawPhone();badge();mail.insertAdjacentHTML('afterbegin',`<p class="note">Đã tạo ${esc(a)}. Em bấm “Đăng nhập”.</p>`);return}}
   btn.disabled=false;if(m){$('err').textContent=m;return}step++;render()};
 }
 function save(){mail.querySelectorAll('input[id],select').forEach(e=>{if(e.type!=='checkbox')d[e.id]=e.value})}
