@@ -30,11 +30,76 @@ button.p,nav button[aria-selected=true]{background:var(--acc);border-color:var(-
 .sms{border:1px solid #c4c7c5;border-radius:14px 14px 14px 3px;padding:12px;margin-top:10px}
 .big{font-size:1.5rem;font-weight:700}
 .note{font-size:.9rem;text-align:center;background:#fff4ce;border-radius:8px;padding:6px;margin-bottom:12px}
+.search{flex:1;min-width:150px;border-radius:30px;border:0;background:#fff}
+.box{display:flex;gap:12px;margin-top:14px;flex-wrap:wrap}aside{width:200px}aside button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink)}
+aside .on{background:#d3e3fd}aside .compose{background:#c2e7ff;padding:16px;border-radius:16px;margin-bottom:10px}
+.list{flex:1;min-width:280px;padding:16px;border-radius:16px}.m{display:flex;gap:10px;padding:10px 4px;border-bottom:1px solid #e3e3e3;cursor:pointer;white-space:nowrap}
+.m b{width:130px;font-weight:400;overflow:hidden;text-overflow:ellipsis}.m span:last-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.new,.new b{font-weight:700}
+.body{white-space:pre-wrap;overflow-wrap:anywhere}
+.write{position:fixed;right:12px;bottom:12px;width:min(500px,94vw);max-height:90%;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 4px 24px #0005;padding:14px}
+.write input,textarea{width:100%;margin-top:8px;padding:10px;font:inherit;border:1px solid #c4c7c5;border-radius:6px}
 </style></head><body><main><p class="note">Trang mô phỏng để học tập. Không phải dịch vụ thật, đừng nhập mật khẩu thật của em.</p>
 <nav role="tablist"><button id="t0" role="tab">Tạo email</button><button id="t1" role="tab">Điện thoại ảo</button></nav>
 <section id="mail"></section><section class="card" id="phone" hidden></section>
 
 </main><script>
+const API='https://script.google.com/macros/s/AKfycbypbB0SjX8DGG6iQavBjWOmFl_gHm0de4KB3ExJfgKNjd8BxDV_2m79B48lLoSJCUdNNQ/exec';
+let PLACEHOLDER_X;
+let me=null,list=[],box='in',cur=null,q='',timer;
+async function api(o){
+ if(!API)return{error:'Chưa dán địa chỉ máy chủ vào biến API.'};
+ try{return await(await fetch(API,{method:'POST',body:JSON.stringify({...o,user:o.user||me?.user,token:me?.token})})).json()}
+ catch(e){return{error:'Không kết nối được. Kiểm tra mạng.'}}
+}
+function login(note=''){
+ mail.innerHTML=`<div class="card two"><div>${logo}<h1>Đăng nhập</h1><p>${note}</p></div><form id="lf"><label class="fl"><input id="lu" placeholder=" " required><span>Địa chỉ email</span></label><label class="fl"><input id="lp" type="password" placeholder=" " required><span>Mật khẩu</span></label><p id="err"></p><div class="row"><button type="button" onclick="go(-1)">Tạo tài khoản</button><button class="p">Đăng nhập</button></div></form></div>`;
+ $('lf').onsubmit=async e=>{e.preventDefault();const user=$('lu').value.trim().toLowerCase().split('@')[0];$('err').textContent='Đang đăng nhập…';const r=await api({act:'login',user,pw:$('lp').value});if(r.error){$('err').textContent=r.error;return}me={user,token:r.token,ten:r.ten};box='in';cur=null;shell();load();timer=setInterval(load,60000)};
+}
+const names={in:'Hộp thư đến',star:'Có gắn dấu sao',sent:'Đã gửi',draft:'Thư nháp',trash:'Thùng rác'};
+const dkey=()=>'nhap_'+me.user;
+function drafts(){try{return JSON.parse(localStorage.getItem(dkey()))||[]}catch(e){return[]}}
+function saveDrafts(a){try{localStorage.setItem(dkey(),JSON.stringify(a))}catch(e){}}
+const mine=m=>m.to===me.user;
+const star=m=>mine(m)?m.starT:m.starF, gone=m=>mine(m)?m.delT:m.delF;
+function items(){
+ if(box==='draft')return drafts();
+ return list.filter(m=>box==='trash'?gone(m):!gone(m)&&(box==='in'?mine(m):box==='sent'?m.from===me.user:star(m))).filter(m=>(m.subject+m.body+m.from+m.to).toLowerCase().includes(q));
+}
+function shell(){
+ document.querySelector('main').style.maxWidth='1200px';
+ mail.innerHTML=`<div class="bar">${logo}<input id="q" class="search" placeholder="Tìm kiếm trong thư"><span>${esc(me.user+D)}</span><button id="out">Đăng xuất</button></div><div class="box"><aside><button class="compose" id="new">✏️ Soạn thư</button><div id="side"></div></aside><div class="card list" id="view"></div></div><div id="write"></div>`;
+ $('q').oninput=e=>{q=e.target.value.toLowerCase();cur=null;show()};
+ $('new').onclick=()=>compose();
+ $('out').onclick=()=>{clearInterval(timer);me=null;list=[];q='';document.querySelector('main').style.maxWidth='';go(-2)};
+ show();
+}
+async function load(){if(!me)return;const r=await api({act:'list'});if(!me)return;if(r.mails){list=r.mails;show()}else $('view').textContent=r.error}
+function mark(m,field,value){const k=field==='read'?['read']:mine(m)&&m.from===me.user?[field+'F',field+'T']:[field+(mine(m)?'T':'F')];k.forEach(x=>m[x]=value?1:'');api({act:'mark',id:m.id,field,value})}
+function show(){
+ if(!me)return;
+ const n=list.filter(m=>mine(m)&&!m.read&&!m.delT).length;
+ $('side').innerHTML=Object.entries(names).map(([k,v])=>`<button data-b="${k}" class="${k===box?'on':''}">${v}${k==='in'&&n?' ('+n+')':''}</button>`).join('');
+ $('side').querySelectorAll('button').forEach(b=>b.onclick=()=>{box=b.dataset.b;cur=null;show();load()});
+ const v=$('view');
+ if(cur){v.innerHTML=`<button id="bk">← Quay lại</button> <button id="del">${gone(cur)?'Khôi phục':'Xoá'}</button><h2>${esc(cur.subject||'(Không có chủ đề)')}</h2><p>Từ: ${esc(cur.from+D)}<br>Đến: ${esc(cur.to+D)}<br>${new Date(cur.time).toLocaleString('vi-VN')}</p><div class="body">${esc(cur.body)}</div><div class="row"><button id="re">↩ Trả lời</button><button id="fw">↪ Chuyển tiếp</button></div>`;
+  $('bk').onclick=()=>{cur=null;show()};$('del').onclick=()=>{mark(cur,'del',!gone(cur));cur=null;show()};
+  $('re').onclick=()=>compose({to:(mine(cur)?cur.from:cur.to)+D,subject:'Re: '+cur.subject});
+  $('fw').onclick=()=>compose({subject:'Fwd: '+cur.subject,body:'\n\n--- Thư chuyển tiếp ---\n'+cur.body});return}
+ const a=items();
+ v.innerHTML=`<button id="rf">⟳ Làm mới</button>`+(a.length?a.map((m,i)=>`<div class="m ${box!=='draft'&&mine(m)&&!m.read?'new':''}" data-i="${i}"><span class="st">${box==='draft'?'📝':star(m)?'★':'☆'}</span><b>${esc(box==='sent'||box==='draft'?'Đến: '+m.to:m.from)}</b><span>${esc(m.subject||'(Không có chủ đề)')} - ${esc(m.body.slice(0,60))}</span></div>`).join(''):'<p>Chưa có thư nào.</p>');
+ $('rf').onclick=load;
+ v.querySelectorAll('.m').forEach(el=>el.onclick=e=>{const m=a[el.dataset.i];if(box==='draft')return compose(m);if(e.target.className==='st'){mark(m,'star',!star(m));return show()}cur=m;if(mine(m)&&!m.read)mark(m,'read',1);show()});
+}
+function compose(m={}){
+ const id=m.draft||Date.now();
+ $('write').innerHTML=`<form class="write" id="wf"><b>Thư mới</b><input id="to" placeholder="Đến" value="${esc(m.to)}"><input id="su" placeholder="Chủ đề" value="${esc(m.subject)}"><textarea id="bo" rows="8" aria-label="Nội dung">${esc(m.body)}</textarea><p id="werr"></p><button class="p" id="snd">Gửi</button> <button type="button" id="sv">Lưu nháp</button> <button type="button" id="x">Bỏ</button></form>`;
+ const rest=()=>drafts().filter(d=>d.draft!==id);
+ const close=()=>{$('write').innerHTML='';show()};
+ $('sv').onclick=()=>{saveDrafts([{draft:id,to:$('to').value,subject:$('su').value,body:$('bo').value},...rest()]);close()};
+ $('x').onclick=()=>{saveDrafts(rest());close()};
+ $('wf').onsubmit=async e=>{e.preventDefault();$('snd').disabled=true;const r=await api({act:'send',to:$('to').value,subject:$('su').value,body:$('bo').value});if(r.error){$('werr').textContent=r.error;$('snd').disabled=false;return}saveDrafts(rest());close();load()};
+}
+
 const $=i=>document.getElementById(i),mail=$('mail'),phone=$('phone'),D='@hocmail.example';
 let step=-2,d={},sim='',sms=[],code='',unread=0;
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -47,9 +112,9 @@ const logo='<span class="logo">✉ HọcMail</span>';
 function go(n){step=n;render()}
 const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
 const steps=[
-['Tạo tài khoản HọcMail','Nhập tên của em',()=>inp('ho','Họ')+inp('ten','Tên'),()=>d.ten.trim()?'':'Em hãy nhập tên.'],
+['Tạo tài khoản HọcMail','Nhập tên của em',()=>inp('ho','Họ')+inp('ten','Tên')+inp('malop','Mã lớp (thầy cô cung cấp)'),()=>d.ten.trim()?'':'Em hãy nhập tên.'],
 ['Thông tin cơ bản','Ngày sinh và giới tính',()=>'<div class="three">'+sel('ng','Ngày',range(1,31))+sel('th','Tháng',range(1,12))+sel('nam','Năm',range(1990,2020).reverse())+'</div>'+sel('gt','Giới tính',['Nam','Nữ','Không muốn nói']),()=>{if(!(d.ng&&d.th&&d.nam&&d.gt))return'Em hãy chọn đủ 4 ô.';return new Date(d.nam,d.th-1,d.ng).getDate()==d.ng?'':'Ngày sinh này không có thật.'}],
-['Cách em đăng nhập',`Đuôi địa chỉ là ${D}`,()=>inp('user','Tên người dùng')+`<p>${D} · dùng chữ cái, số và dấu chấm</p>`,()=>{d.user=d.user.trim().toLowerCase();if(!/^[a-z0-9.]{6,30}$/.test(d.user))return'Cần 6 đến 30 ký tự: a-z, số hoặc dấu chấm.';if(['nguyenvanan','hocsinh','admin123'].includes(d.user))return'Tên này đã có người dùng. Em thử thêm số nhé.';return''}],
+['Cách em đăng nhập',`Đuôi địa chỉ là ${D}`,()=>inp('user','Tên người dùng')+`<p>${D} · dùng chữ cái, số và dấu chấm</p>`,()=>{d.user=d.user.trim().toLowerCase();if(!/^[a-z0-9.]{6,30}$/.test(d.user))return'Cần 6 đến 30 ký tự: a-z, số hoặc dấu chấm.';if(['nguyenvanan','hocsinh','admin123'].includes(d.user))return'Tên này đã có người dùng. Em thử thêm số nhé.';return api({act:'check',user:d.user}).then(r=>r.error||'')}],
 ['Tạo một mật khẩu mạnh','Ít nhất 8 ký tự, có cả chữ và số',()=>inp('pw','Mật khẩu','password')+inp('pw2','Xác nhận','password')+'<label><input type="checkbox" style="width:auto" onchange="pw.type=pw2.type=this.checked?\'text\':\'password\'"> Hiện mật khẩu</label>',()=>d.pw.length<8||!/\d/.test(d.pw)||!/[a-zA-Z]/.test(d.pw)?'Mật khẩu chưa đủ mạnh.':d.pw!==d.pw2?'Hai mật khẩu chưa giống nhau.':''],
 ['Xác minh số điện thoại','Lấy số ở tab “Điện thoại ảo” rồi nhập vào đây',()=>inp('tel','Số điện thoại','tel'),()=>{if(!sim)return'Em hãy tạo số ở tab “Điện thoại ảo” trước.';if(d.tel.replace(/\s/g,'')!==sim)return'Số này không khớp với số trên điện thoại ảo.';send();return''}],
 ['Nhập mã xác minh','Mở tab “Điện thoại ảo” để đọc tin nhắn',()=>inp('otp','Mã 6 số','text','inputmode="numeric" maxlength="6"')+'<p><button onclick="send()">Gửi lại mã</button></p>',()=>d.otp===code?'':'Mã chưa đúng. Em xem tin nhắn mới nhất.'],
@@ -57,14 +122,15 @@ const steps=[
 ['Kiểm tra thông tin','Em xem lại trước khi tiếp tục',()=>`<p class="big">${esc(d.user)+D}</p><p>Họ tên: ${esc(d.ho+' '+d.ten)}<br>Ngày sinh: ${d.ng}/${d.th}/${d.nam}<br>Số điện thoại: ${sim}</p>`,()=>''],
 ['Quyền riêng tư và điều khoản','Quy tắc khi dùng email',()=>'<p>Giữ kín mật khẩu. Không mở liên kết lạ. Viết thư lịch sự. Đăng xuất khi dùng máy chung.</p><label><input type="checkbox" id="ok" style="width:auto"> Em đồng ý thực hiện</label>',()=>$('ok').checked?'':'Em cần đánh dấu đồng ý.']];
 function render(){
- if(step===-2){mail.innerHTML=`<div class="card"><div class="bar"><button id="m">Mail</button><button>Đăng nhập</button></div><div class="home">${logo}<input aria-label="Tìm kiếm" placeholder="Tìm kiếm"><p>Em bấm chữ “Mail” ở góc trên bên phải.</p></div></div>`;$('m').onclick=()=>go(-1);return}
- if(step===-1){mail.innerHTML=`<div class="card"><div class="bar">${logo}<button>Đăng nhập</button><button class="p" id="c">Tạo tài khoản ▾</button></div><div id="menu" hidden><button id="me">Dùng cho mục đích cá nhân</button><br><button>Dùng cho công việc hoặc doanh nghiệp</button></div><div class="hero"><h1>Dịch vụ email cho mọi học sinh</h1><p>Gửi và nhận thư an toàn, dễ sử dụng.</p></div></div>`;$('c').onclick=()=>$('menu').hidden=!$('menu').hidden;$('me').onclick=()=>go(0);return}
- if(step===steps.length){mail.innerHTML=`<div class="card">${logo}<h1>Hộp thư của ${esc(d.ten)}</h1><p>Em đã tạo thành công <b>${esc(d.user)+D}</b></p><div class="sms"><b>Đội hỗ trợ</b><br>Chào mừng em! Hãy ghi nhớ địa chỉ và mật khẩu, không chia sẻ cho người lạ.</div><div class="row"><button class="p" id="again">Làm lại từ đầu</button></div></div>`;$('again').onclick=()=>{step=-2;d={};sim='';sms=[];code='';render();drawPhone();badge()};return}
+ if(step===-2){mail.innerHTML=`<div class="card"><div class="bar"><button id="m">Mail</button><button id="lg">Đăng nhập</button></div><div class="home">${logo}<input aria-label="Tìm kiếm" placeholder="Tìm kiếm"><p>Em bấm chữ “Mail” ở góc trên bên phải.</p></div></div>`;$('m').onclick=()=>go(-1);$('lg').onclick=()=>login();return}
+ if(step===-1){mail.innerHTML=`<div class="card"><div class="bar">${logo}<button id="lg">Đăng nhập</button><button class="p" id="c">Tạo tài khoản ▾</button></div><div id="menu" hidden><button id="me">Dùng cho mục đích cá nhân</button><br><button>Dùng cho công việc hoặc doanh nghiệp</button></div><div class="hero"><h1>Dịch vụ email cho mọi học sinh</h1><p>Gửi và nhận thư an toàn, dễ sử dụng.</p></div></div>`;$('c').onclick=()=>$('menu').hidden=!$('menu').hidden;$('me').onclick=()=>go(0);$('lg').onclick=()=>login();return}
  const[h,s,body]=steps[step];
  mail.innerHTML=`<div class="card two"><div>${logo}<h1>${h}</h1><p>${s}</p><p>Bước ${step+1}/${steps.length}</p></div><form id="f" novalidate>${body()}<p id="err" role="alert"></p><div class="row">${step?'<button type="button" id="back">Quay lại</button>':''}<button class="p">${step===steps.length-1?'Tạo tài khoản':'Tiếp theo'}</button></div></form></div>`;
  mail.querySelectorAll('button[onclick]').forEach(b=>b.type='button');
  if($('back'))$('back').onclick=()=>{save();step--;if(step===5)step=4;render()};
- $('f').onsubmit=e=>{e.preventDefault();save();const m=steps[step][3]();if(m){$('err').textContent=m;return}step++;render()};
+ $('f').onsubmit=async e=>{e.preventDefault();save();const btn=e.target.querySelector('.p');btn.disabled=true;let m=await steps[step][3]();
+  if(!m&&step===steps.length-1){const r=await api({act:'register',user:d.user,pw:d.pw,ten:(d.ho+' '+d.ten).trim(),malop:d.malop});m=r.error;if(!m){const a=d.user+D;d={};sim='';sms=[];code='';step=-2;render();drawPhone();badge();mail.insertAdjacentHTML('afterbegin',`<p class="note">Đã tạo ${esc(a)}. Em bấm “Đăng nhập”.</p>`);return}}
+  btn.disabled=false;if(m){$('err').textContent=m;return}step++;render()};
 }
 function save(){mail.querySelectorAll('input[id],select').forEach(e=>{if(e.type!=='checkbox')d[e.id]=e.value})}
 function send(){code=String(100000+Math.floor(Math.random()*900000));sms.unshift(code);unread++;drawPhone();badge()}
