@@ -113,7 +113,7 @@ function compose(m={}){
  $('wf').onsubmit=async e=>{e.preventDefault();$('snd').disabled=true;const r=await api({act:'send',to:$('to').value,subject:$('su').value,body:$('bo').value});if(r.error){$('werr').textContent=r.error;$('snd').disabled=false;return}saveDrafts(rest());close();load()};
 }
 
-const $=i=>document.getElementById(i),mail=$('mail'),phone=$('phone'),D='@hocmail.example';
+const $=i=>document.getElementById(i),mail=$('mail'),phone=$('phone'),D='@nhonmy.com';
 let step=-2,d={},sim='',sms=[],code='',unread=0;
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 function tab(n){mail.hidden=n!==0;phone.hidden=n!==1;[0,1].forEach(i=>$('t'+i).setAttribute('aria-selected',i===n));if(n){unread=0;badge()}}
